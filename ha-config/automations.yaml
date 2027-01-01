@@ -1,0 +1,517 @@
+- id: "alert_high_solar_self_consumption"
+
+  alias: "Alert: High Solar Self-Consumption (>1,000 W)"
+
+  description: "Sends push and dashboard alerts when home self-consumption exceeds 1,000 W. **CHANGELOG:** 2026-12-31 - Added explicit trigger id."
+
+  triggers:
+
+    - trigger: numeric_state
+
+      id: solar_self_consumption_high
+
+      entity_id: sensor.home_power_watts
+
+      above: 1000
+
+      for:
+
+        seconds: 15
+
+  conditions:
+
+    - condition: template
+
+      value_template: >-
+
+        {{ trigger.platform == 'numeric_state'
+
+           and trigger.from_state is not none
+
+           and is_number(trigger.from_state.state) }}
+
+  actions:
+
+    - action: persistent_notification.create
+
+      data:
+
+        notification_id: "high_solar_self_consumption"
+
+        title: "⚠️ High Solar Self-Consumption"
+
+        message: "Home load is consuming {{ states('sensor.home_power_watts') }} W from solar power at {{ now().strftime('%I:%M %p') }}."
+
+    - action: notify.mobile_app_your_phone
+
+      continue_on_error: true
+
+      data:
+
+        title: "⚠️ High Solar Self-Consumption Alert"
+
+        message: "Home appliances are currently consuming {{ states('sensor.home_power_watts') }} W from solar power (exceeds 1,000 W threshold). Consider reducing heavy appliance usage to maximize BESCOM grid export credits."
+
+  mode: single
+
+
+
+- id: "alert_solar_generation_dropped_to_zero"
+
+  alias: "Alert: Solar Generation Dropped to 0W During Day"
+
+  description: "Sends urgent alert if solar generation drops to zero or minimum value during daylight hours. **CHANGELOG:** 2026-12-31 - Added explicit trigger id."
+
+  triggers:
+
+    - trigger: numeric_state
+
+      id: solar_gen_dropped_zero
+
+      entity_id: sensor.solar_power_watts
+
+      below: 5
+
+      for:
+
+        minutes: 2
+
+  conditions:
+
+    - condition: template
+
+      value_template: >-
+
+        {{ trigger.platform == 'numeric_state'
+
+           and trigger.from_state is not none
+
+           and is_number(trigger.from_state.state) }}
+
+    - condition: time
+
+      after: "08:30:00"
+
+      before: "17:30:00"
+
+  actions:
+
+    - action: persistent_notification.create
+
+      data:
+
+        notification_id: "solar_generation_drop_alert"
+
+        title: "🚨 Solar Inverter Alert: 0W Output"
+
+        message: "Solar generation dropped to {{ states('sensor.solar_power_watts') }} W at {{ now().strftime('%I:%M %p') }} during daytime. Verify rooftop breaker and inverter status."
+
+    - action: notify.mobile_app_your_phone
+
+      continue_on_error: true
+
+      data:
+
+        title: "🚨 Solar Inverter Alert: Generation Dropped to 0W"
+
+        message: "Warning: Solar generation has dropped to {{ states('sensor.solar_power_watts') }} W at {{ now().strftime('%I:%M %p') }} during daylight hours! Please inspect the inverter or check for a tripped circuit breaker."
+
+  mode: single
+
+
+
+- id: "bedroom_switch_over_1h_alert"
+
+  alias: "Alert: Bedroom Switch Running > 1 Hour"
+
+  description: "Alerts via push and persistent notification if any Bedroom Upstairs 4-Gang switch stays ON over 1 hour. **CHANGELOG:** 2026-12-31 - Removed Alexa voice announcement (notifications only), replaced dict-get and split calls with Jinja filters, and added explicit trigger id."
+
+  triggers:
+
+    - trigger: state
+
+      id: bedroom_switch_on_1h
+
+      entity_id:
+
+        - switch.bedroom_upstairs_4_gang_switch_switch_1
+
+        - switch.bedroom_upstairs_4_gang_switch_switch_2
+
+        - switch.bedroom_upstairs_4_gang_switch_switch_3
+
+        - switch.bedroom_upstairs_4_gang_switch_switch_4
+
+      to: "on"
+
+      for:
+
+        hours: 1
+
+  variables:
+
+    ch: "{{ trigger.entity_id[-1] }}"
+
+    sw_label: >-
+
+      {% set labels = {'1': 'Bedroom Tubelight', '2': 'Bedroom Bulb', '3': 'Bedroom Mosquito Repellent', '4': 'Bedroom Fan'} %}
+
+      {{ labels[ch] if ch in labels else 'Bedroom Switch' }}
+
+    w1: >-
+
+      {% set v = states('input_number.bedroom_switch_1_watts') | float(0) %}
+
+      {{ v if v > 0 else 20 }}
+
+    def_w: >-
+
+      {% set defaults = {'1': 20, '2': 9, '3': 5, '4': 70} %}
+
+      {{ defaults[ch] if ch in defaults else 20 }}
+
+    watts: >-
+
+      {% set v = states('input_number.bedroom_switch_' ~ ch ~ '_watts') | float(0) %}
+
+      {{ v if v > 0 else (def_w | float(20)) }}
+
+    tb_eq: >-
+
+      {% set denom = w1 | float(20) %}
+
+      {{ ((watts | float(0)) / (denom if denom > 0 else 20)) | round(2) }}
+
+    nid: "{{ 'bedroom_1h_' ~ (trigger.entity_id | regex_replace('^[^.]+\\.', '')) }}"
+
+  actions:
+
+    - action: persistent_notification.create
+
+      data:
+
+        notification_id: "{{ nid }}"
+
+        title: "⏱️ {{ sw_label }} ON > 1 Hour"
+
+        message: "{{ sw_label }} running since {{ as_local(trigger.to_state.last_changed).strftime('%I:%M %p') }} (~{{ watts | int }}W · {{ tb_eq }}× 20W Tubelight)."
+
+    - action: notify.mobile_app_your_phone
+
+      continue_on_error: true
+
+      data:
+
+        title: "⏱️ {{ sw_label }} ON > 1 Hour"
+
+        message: "{{ sw_label }} has been running for 1 hour (~{{ watts | int }}W, {{ tb_eq }}× Tubelight)."
+
+        data:
+
+          color: "#f59e0b"
+
+          notification_icon: "mdi:clock-alert-outline"
+
+  mode: parallel
+
+  max: 5
+
+
+
+- id: "bedroom_switch_1h_auto_dismiss"
+
+  alias: "Bedroom Switch: Dismiss 1h Alert When Turned Off"
+
+  description: "Clears the 1-hour runtime notification automatically when the switch is turned off. **CHANGELOG:** 2026-12-31 - Added explicit trigger id and replaced string split with regex_replace."
+
+  triggers:
+
+    - trigger: state
+
+      id: bedroom_switch_turned_off
+
+      entity_id:
+
+        - switch.bedroom_upstairs_4_gang_switch_switch_1
+
+        - switch.bedroom_upstairs_4_gang_switch_switch_2
+
+        - switch.bedroom_upstairs_4_gang_switch_switch_3
+
+        - switch.bedroom_upstairs_4_gang_switch_switch_4
+
+      to: "off"
+
+  actions:
+
+    - action: persistent_notification.dismiss
+
+      data:
+
+        notification_id: "{{ 'bedroom_1h_' ~ (trigger.entity_id | regex_replace('^[^.]+\\.', '')) }}"
+
+  mode: parallel
+
+  max: 5
+
+
+
+- id: "solar_safe_to_run_heavy_loads"
+
+  alias: "Solar Alert: Safe to Run Water Motor & Geyser (>1.5 kW)"
+
+  description: "Announces on Alexa and sends mobile notification when strong rooftop solar generation makes running water motor/geyser/washing machine free on solar. **CHANGELOG:** 2026-12-31 - Added explicit trigger id and replaced timedelta method with as_timestamp cooldown."
+
+  triggers:
+
+    - trigger: numeric_state
+
+      id: solar_pv_over_1500w
+
+      entity_id: sensor.solar_power_watts
+
+      above: 1500
+
+      for:
+
+        minutes: 2
+
+  conditions:
+
+    - condition: template
+
+      value_template: >-
+
+        {{ trigger.platform == 'numeric_state'
+
+           and trigger.from_state is not none
+
+           and is_number(trigger.from_state.state) }}
+
+    - condition: time
+
+      after: "08:30:00"
+
+      before: "16:00:00"
+
+    - condition: template
+
+      value_template: >-
+
+        {% set last_ts = as_timestamp(state_attr(this.entity_id, 'last_triggered'), 0) %}
+
+        {{ last_ts <= 0 or (as_timestamp(now()) - last_ts) > 10800 }}
+
+  actions:
+
+    - action: persistent_notification.create
+
+      data:
+
+        notification_id: "solar_heavy_load_safe"
+
+        title: "☀️ Solar High ({{ states('sensor.solar_power_watts') | int }} W) — Safe for Heavy Loads"
+
+        message: "Peak solar surplus active at {{ now().strftime('%I:%M %p') }}. Safe to run Water Motor, Geyser, or Washing Machine."
+
+    - action: notify.mobile_app_your_phone
+
+      continue_on_error: true
+
+      data:
+
+        title: "☀️ Safe to Run Water Motor / Geyser"
+
+        message: "Solar PV is at {{ states('sensor.solar_power_watts') | int }} W ({{ states('sensor.solar_production_daily') }} kWh today). Ideal time for water motor, geyser, or washing machine!"
+
+        data:
+
+          color: "#10b981"
+
+          notification_icon: "mdi:solar-power-variant"
+
+    - action: rest_command.vm_announce_living_room_echo
+
+      continue_on_error: true
+
+      data:
+
+        speech: "Good solar generation. Rooftop solar is producing {{ states('sensor.solar_power_watts') | int }} watts right now. It is safe to run the water motor, geyser, or washing machine on solar power."
+
+  mode: single
+
+
+
+- id: "solar_heavy_load_pause_alert"
+
+  alias: "Solar Alert: Solar Dropped (<600 W) — Pause Heavy Loads"
+
+  description: "Warns when afternoon/cloud solar generation drops below 600W so water motor/geyser avoid BESCOM grid import. **CHANGELOG:** 2026-12-31 - Added explicit trigger id and replaced timedelta method with as_timestamp cooldown."
+
+  triggers:
+
+    - trigger: numeric_state
+
+      id: solar_pv_under_600w
+
+      entity_id: sensor.solar_power_watts
+
+      below: 600
+
+      for:
+
+        minutes: 10
+
+  conditions:
+
+    - condition: template
+
+      value_template: >-
+
+        {{ trigger.platform == 'numeric_state'
+
+           and trigger.from_state is not none
+
+           and is_number(trigger.from_state.state) }}
+
+    - condition: time
+
+      after: "11:00:00"
+
+      before: "17:30:00"
+
+    - condition: numeric_state
+
+      entity_id: sensor.solar_production_daily
+
+      above: 3
+
+    - condition: template
+
+      value_template: >-
+
+        {% set last_ts = as_timestamp(state_attr(this.entity_id, 'last_triggered'), 0) %}
+
+        {{ last_ts <= 0 or (as_timestamp(now()) - last_ts) > 10800 }}
+
+  actions:
+
+    - action: persistent_notification.dismiss
+
+      data:
+
+        notification_id: "solar_heavy_load_safe"
+
+    - action: notify.mobile_app_your_phone
+
+      continue_on_error: true
+
+      data:
+
+        title: "🌥️ Solar Low ({{ states('sensor.solar_power_watts') | int }} W) — Pause Heavy Loads"
+
+        message: "Solar dropped below 600 W. Wrap up water motor / geyser to avoid grid import."
+
+        data:
+
+          color: "#f59e0b"
+
+          notification_icon: "mdi:weather-partly-cloudy"
+
+    - if:
+
+        - condition: time
+
+          after: "09:00:00"
+
+          before: "17:00:00"
+
+      then:
+
+        - action: rest_command.vm_announce_living_room_echo
+
+          continue_on_error: true
+
+          data:
+
+            speech: "Solar update. Generation has dropped to {{ states('sensor.solar_power_watts') | int }} watts. Please wrap up heavy appliances like the water motor or geyser to avoid grid import."
+
+  mode: single
+
+
+
+- id: "bedroom_morning_forget_off_alert"
+
+  alias: "Alert: Morning Left-On Check (07:30 AM)"
+
+  description: "Reminds at 7:30 AM via phone notification and persistent alert if Bedroom Tubelight, Bulb, or Mosquito Repellent were left ON. **CHANGELOG:** 2026-12-31 - Removed Alexa voice announcement (notifications only), added persistent alert, and added explicit trigger id."
+
+  triggers:
+
+    - trigger: time
+
+      id: morning_0730_left_on_check
+
+      at: "07:30:00"
+
+  conditions:
+
+    - condition: or
+
+      conditions:
+
+        - condition: state
+
+          entity_id: switch.bedroom_upstairs_4_gang_switch_switch_1
+
+          state: "on"
+
+        - condition: state
+
+          entity_id: switch.bedroom_upstairs_4_gang_switch_switch_2
+
+          state: "on"
+
+        - condition: state
+
+          entity_id: switch.bedroom_upstairs_4_gang_switch_switch_3
+
+          state: "on"
+
+  variables:
+
+    on_items: >-
+
+      {% set ns = namespace(items=[]) %}
+
+      {% if is_state('switch.bedroom_upstairs_4_gang_switch_switch_1', 'on') %}{% set ns.items = ns.items + ['Tubelight'] %}{% endif %}
+
+      {% if is_state('switch.bedroom_upstairs_4_gang_switch_switch_2', 'on') %}{% set ns.items = ns.items + ['Bulb'] %}{% endif %}
+
+      {% if is_state('switch.bedroom_upstairs_4_gang_switch_switch_3', 'on') %}{% set ns.items = ns.items + ['Mosquito Repellent'] %}{% endif %}
+
+      {{ ns.items | join(', ') }}
+
+  actions:
+
+    - action: persistent_notification.create
+
+      data:
+
+        notification_id: "bedroom_morning_left_on"
+
+        title: "🌅 Morning Left-On Reminder"
+
+        message: "Bedroom {{ on_items }} is still ON at 7:30 AM."
+
+    - action: notify.mobile_app_your_phone
+
+      continue_on_error: true
+
+      data:
+
+        title: "🌅 Morning Left-On Reminder"
+
+        message: "Bedroom {{ on_items }} is still ON at 7:30 AM."
+
+  mode: single

@@ -1,0 +1,18 @@
+{# Solar self-consumption ratio shared across Home Assistant template sensors #}
+{% macro macro_solar_has_valid_month_export(returns) -%}
+  {%- set month_gen = states('sensor.solar_monthly_generated') | float(0) -%}
+  {%- set meter_exp = states('input_number.bescom_meter_export_kwh') | float(0) -%}
+  {%- do returns(meter_exp > 0 and month_gen > 0 and meter_exp <= month_gen) -%}
+{%- endmacro %}
+
+{% macro macro_solar_self_ratio(returns) -%}
+  {%- set month_gen = states('sensor.solar_monthly_generated') | float(0) -%}
+  {%- set meter_exp = states('input_number.bescom_meter_export_kwh') | float(0) -%}
+  {%- set base_pct = states('input_number.morning_baseline_usage_percent') | float(30) -%}
+  {%- if meter_exp > 0 and month_gen > 0 and meter_exp <= month_gen -%}
+    {%- set ratio = [0.0, [1.0, (month_gen - meter_exp) / month_gen] | min] | max -%}
+  {%- else -%}
+    {%- set ratio = [0.0, [1.0, base_pct / 100.0] | min] | max -%}
+  {%- endif -%}
+  {%- do returns(ratio) -%}
+{%- endmacro %}

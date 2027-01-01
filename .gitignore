@@ -1,0 +1,44 @@
+# Secrets & local environment
+.env
+*.env
+.audit_patterns
+ha-config/secrets.yaml
+
+# Keys, certificates & signing artifacts
+*.pem
+*.key
+*.pub
+*.txt
+!README*.md
+*.keystore
+*.jks
+*.apk
+*.idsig
+
+# Large models, binaries & archives
+*.onnx
+*.wasm
+*.tar.gz
+*.zip
+bundles/
+downloads/
+services/solar-sungrow/gosungrow
+
+# Runtime state, databases & captures
+*_state.json
+*_odometer.json
+bescom_bills.json
+alexa_excel_config.json
+solar_shared_log.xlsx
+bescom_uploads/
+cctv_alerts/
+.GoSungrow/
+
+# Build / language artifacts
+__pycache__/
+*.pyc
+node_modules/
+build/
+public/client.bundle.js
+public/worker.js
+.DS_Store

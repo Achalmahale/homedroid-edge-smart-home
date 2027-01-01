@@ -1,0 +1,162 @@
+name: Coredy R400 Robot Vacuum
+products:
+  - id: 8enpbxfdxuzpghqn
+    manufacturer: Coredy
+    model: R400
+entities:
+  - entity: vacuum
+    dps:
+      - id: 1
+        type: boolean
+        name: power
+      - id: 2
+        type: boolean
+        name: activate
+      - id: 3
+        type: string
+        name: command
+        mapping:
+          - dps_val: standby
+            value: stop
+          - dps_val: random
+            value: random
+          - dps_val: wall_follow
+            value: wall_follow
+          - dps_val: spiral
+            value: clean_spot
+          - dps_val: partial_bow
+            value: partial_bow
+          - dps_val: chargego
+            value: return_to_base
+      - id: 4
+        type: string
+        name: direction_control
+        optional: true
+        mapping:
+          - dps_val: foward
+            value: forward
+          - dps_val: backward
+            value: reverse
+          - dps_val: turn_left
+            value: left
+          - dps_val: turn_right
+            value: right
+          - dps_val: stop
+            value: stop
+      - id: 5
+        type: string
+        name: status
+        mapping:
+          - dps_val: standby
+            value: standby
+          - dps_val: smart_clean
+            value: smart_cleaning
+          - dps_val: random_clean
+            value: random_cleaning
+          - dps_val: wall_clean
+            value: edge_cleaning
+          - dps_val: spot_clean
+            value: spot_cleaning
+          - dps_val: sroom_clean
+            value: room_cleaning
+          - dps_val: mop_clean
+            value: mopping
+          - dps_val: goto_charge
+            value: returning
+          - dps_val: charging
+            value: charging
+          - dps_val: charge_done
+            value: charged
+          - dps_val: fault
+            value: fault
+      - id: 13
+        type: boolean
+        name: locate
+        optional: true
+      - id: 14
+        type: string
+        name: fan_speed
+        optional: true
+        mapping:
+          - dps_val: small
+            value: Low
+          - dps_val: normal
+            value: Normal
+          - dps_val: strong
+            value: Strong
+      - id: 18
+        type: bitfield
+        name: error
+        optional: true
+        hidden: true
+  - entity: sensor
+    class: battery
+    dps:
+      - id: 6
+        type: integer
+        name: sensor
+        unit: "%"
+  - entity: sensor
+    name: Clean time
+    class: duration
+    category: diagnostic
+    dps:
+      - id: 17
+        type: integer
+        name: sensor
+        unit: min
+        optional: true
+  - entity: sensor
+    name: Edge brush
+    icon: "mdi:broom"
+    category: diagnostic
+    dps:
+      - id: 7
+        type: integer
+        name: sensor
+        unit: "%"
+        optional: true
+  - entity: sensor
+    name: Roll brush
+    icon: "mdi:brush"
+    category: diagnostic
+    dps:
+      - id: 8
+        type: integer
+        name: sensor
+        unit: "%"
+        optional: true
+  - entity: sensor
+    name: Filter
+    icon: "mdi:air-filter"
+    category: diagnostic
+    dps:
+      - id: 9
+        type: integer
+        name: sensor
+        unit: "%"
+        optional: true
+  - entity: button
+    name: Reset edge brush
+    category: config
+    dps:
+      - id: 10
+        type: boolean
+        name: button
+        optional: true
+  - entity: button
+    name: Reset roll brush
+    category: config
+    dps:
+      - id: 11
+        type: boolean
+        name: button
+        optional: true
+  - entity: button
+    name: Reset filter
+    category: config
+    dps:
+      - id: 12
+        type: boolean
+        name: button
+        optional: true

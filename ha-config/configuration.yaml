@@ -1,0 +1,1308 @@
+homeassistant:
+
+  customize:
+
+    sensor.roof_gosungrow_getpslist_gosungrow_getpslist_gosungrow_other_information_plant_daily_yield:
+
+      state_class: total_increasing
+
+    sensor.roof_gosungrow_getpslist_gosungrow_getpslist_gosungrow_other_information_plant_daily_yield_2:
+
+      state_class: total_increasing
+
+    sensor.roof_gosungrow_YOUR_PLANT_ID_1_1_1_inverter1_gosungrow_overview_yield_today:
+
+      state_class: total_increasing
+
+mobile_app:
+
+
+
+frontend:
+
+  themes: !include_dir_merge_named themes
+
+
+
+default_config:
+
+
+
+logger:
+
+  default: warning
+
+  logs:
+
+    homeassistant.core: error
+
+    aiohttp: error
+
+    asyncio: critical
+
+    aiodhcpwatcher: critical
+
+    pyroute2.netlink.rtnl.tcmsg.common: error
+
+
+
+automation: !include automations.yaml
+
+
+
+mqtt:
+
+  sensor:
+
+    - name: "Solar Cache Bridge"
+
+      unique_id: solar_cache_bridge
+
+      state_topic: "homedroid/solar/cached_metrics"
+
+      value_template: "{{ value_json.today_kwh | default(0) }}|{{ value_json.last_update | default('--') }}"
+
+      json_attributes_topic: "homedroid/solar/cached_metrics"
+
+    - name: "BESCOM Bills Ledger"
+
+      unique_id: bescom_bills_ledger
+
+      state_topic: "homedroid/solar/bescom_bills"
+
+      value_template: "{{ value_json.count | default(0) }}"
+
+      json_attributes_topic: "homedroid/solar/bescom_bills"
+
+    - name: "Solar Excel Alexa Bridge"
+
+      unique_id: solar_excel_alexa_bridge
+
+      state_topic: "homedroid/solar/alexa_excel"
+
+      value_template: "{{ value_json.excel_rows | default(0) }}"
+
+      json_attributes_topic: "homedroid/solar/alexa_excel"
+
+    - name: "Solar Bridge Status"
+
+      unique_id: solar_bridge_status
+
+      state_topic: "homedroid/solar/status"
+
+      value_template: "{{ value_json.state | default('unknown') }}"
+
+      json_attributes_topic: "homedroid/solar/status"
+
+
+
+recorder:
+
+  purge_keep_days: 7
+
+  auto_purge: true
+
+  auto_repack: true
+
+  commit_interval: 30
+
+  exclude:
+
+    domains:
+
+      - camera
+
+      - media_player
+
+    entity_globs:
+
+      - sensor.roof_gosungrow_*_plan_energy_*
+
+      - sensor.roof_gosungrow_*_actual_energy_*
+
+      - sensor.roof_gosungrow_*_file_id
+
+      - sensor.roof_gosungrow_*_pic_*
+
+      - sensor.roof_gosungrow_*_id
+
+      - binary_sensor.roof_gosungrow_*_valid*
+
+      - sensor.living_room_archer_c64_*
+
+      - sensor.tp_link_router_*
+
+      - sensor.living_room_tp_link_router_*
+
+      - sensor.fc27_*
+
+      - binary_sensor.fc27_*
+
+
+
+template:
+
+  # Persistent cached GoSungrow v3.4.3 + retained MQTT cache bridge sensors
+
+  - trigger:
+
+      - trigger: state
+
+        entity_id: sensor.solar_cache_bridge
+
+        id: bridge
+
+      - trigger: state
+
+        entity_id: sensor.roof_gosungrow_getpslist_gosungrow_getpslist_gosungrow_today_energy
+
+        id: state_pslist
+
+      - trigger: state
+
+        entity_id: sensor.roof_gosungrow_YOUR_PLANT_ID_sungrow_gosungrow_today_energy
+
+        id: state_legacy
+
+      - trigger: time
+
+        at: "05:25:00"
+
+        id: reset
+
+    sensor:
+
+      - name: "Solar Production Daily"
+
+        unique_id: solar_production_daily_kwh
+
+        unit_of_measurement: "kWh"
+
+        device_class: energy
+
+        state_class: total_increasing
+
+        state: >-
+
+          {% if trigger.id == 'reset' %}
+
+            0
+
+          {% elif state_attr('sensor.solar_cache_bridge', 'today_kwh') | is_number %}
+
+            {{ state_attr('sensor.solar_cache_bridge', 'today_kwh') | float(0) | round(2) }}
+
+          {% elif states('sensor.roof_gosungrow_getpslist_gosungrow_getpslist_gosungrow_today_energy') | is_number %}
+
+            {{ states('sensor.roof_gosungrow_getpslist_gosungrow_getpslist_gosungrow_today_energy') | float(0) | round(2) }}
+
+          {% elif states('sensor.roof_gosungrow_YOUR_PLANT_ID_sungrow_gosungrow_today_energy') | is_number %}
+
+            {{ states('sensor.roof_gosungrow_YOUR_PLANT_ID_sungrow_gosungrow_today_energy') | float(0) | round(2) }}
+
+          {% else %}
+
+            {{ this.state | float(0) }}
+
+          {% endif %}
+
+
+
+  - trigger:
+
+      - trigger: state
+
+        entity_id: sensor.solar_cache_bridge
+
+        id: bridge
+
+      - trigger: state
+
+        entity_id: sensor.roof_gosungrow_YOUR_PLANT_ID_sungrow_gosungrow_day_eq_hours
+
+        id: update
+
+      - trigger: time
+
+        at: "05:25:00"
+
+        id: reset
+
+    sensor:
+
+      - name: "Solar Cached Day Eq Hours"
+
+        unique_id: solar_cached_day_eq_hours
+
+        unit_of_measurement: "h"
+
+        state: >-
+
+          {% if trigger.id == 'reset' %}
+
+            0
+
+          {% elif state_attr('sensor.solar_cache_bridge', 'day_eq_hours') | is_number %}
+
+            {{ state_attr('sensor.solar_cache_bridge', 'day_eq_hours') | float(0) | round(2) }}
+
+          {% elif states('sensor.roof_gosungrow_YOUR_PLANT_ID_sungrow_gosungrow_day_eq_hours') | is_number %}
+
+            {{ states('sensor.roof_gosungrow_YOUR_PLANT_ID_sungrow_gosungrow_day_eq_hours') | float(0) | round(2) }}
+
+          {% else %}
+
+            {{ this.state | float(0) }}
+
+          {% endif %}
+
+
+
+  - sensor:
+
+      - name: "Solar Monthly Generated"
+
+        unique_id: solar_monthly_generated_kwh
+
+        unit_of_measurement: "kWh"
+
+        device_class: energy
+
+        state_class: total_increasing
+
+        state: >-
+
+          {% set c = state_attr('sensor.solar_cache_bridge', 'month_kwh') %}
+
+          {% set leg = states('sensor.roof_gosungrow_YOUR_PLANT_ID_sungrow_gosungrow_month_energy') %}
+
+          {% if c | is_number %}
+
+            {{ c | float(0) | round(2) }}
+
+          {% elif leg | is_number %}
+
+            {{ leg | float(0) | round(2) }}
+
+          {% elif this.state is defined and (this.state | is_number) and (this.state | float(0)) > 0 %}
+
+            {{ this.state | float(0) }}
+
+          {% else %}
+
+            0
+
+          {% endif %}
+
+      - name: "Solar Production Total"
+
+        unique_id: solar_production_total_kwh
+
+        unit_of_measurement: "kWh"
+
+        device_class: energy
+
+        state_class: total_increasing
+
+        state: >-
+
+          {% set c = state_attr('sensor.solar_cache_bridge', 'total_kwh') %}
+
+          {% set ps = states('sensor.roof_gosungrow_getpslist_gosungrow_getpslist_gosungrow_total_energy') %}
+
+          {% set leg = states('sensor.roof_gosungrow_YOUR_PLANT_ID_sungrow_gosungrow_total_energy') %}
+
+          {% if c | is_number %}
+
+            {{ c | float(0) | round(1) }}
+
+          {% elif ps | is_number %}
+
+            {{ ((ps | float(0)) * 1000) | round(1) }}
+
+          {% elif leg | is_number %}
+
+            {{ ((leg | float(0)) * 1000) | round(1) }}
+
+          {% elif this.state is defined and (this.state | is_number) and (this.state | float(0)) > 0 %}
+
+            {{ this.state | float(0) }}
+
+          {% else %}
+
+            0
+
+          {% endif %}
+
+      - name: "Solar Yearly Generated"
+
+        unique_id: solar_yearly_generated_kwh
+
+        unit_of_measurement: "kWh"
+
+        device_class: energy
+
+        state_class: total_increasing
+
+        state: >-
+
+          {% set c = state_attr('sensor.solar_cache_bridge', 'year_kwh') %}
+
+          {% set leg = states('sensor.roof_gosungrow_YOUR_PLANT_ID_sungrow_gosungrow_total_energy_year') %}
+
+          {% if c | is_number %}
+
+            {{ c | float(0) | round(1) }}
+
+          {% elif leg | is_number %}
+
+            {{ ((leg | float(0)) * 1000) | round(1) }}
+
+          {% elif this.state is defined and (this.state | is_number) and (this.state | float(0)) > 0 %}
+
+            {{ this.state | float(0) }}
+
+          {% else %}
+
+            0
+
+          {% endif %}
+
+      - name: "Solar Cached Month Eq Hours"
+
+        unique_id: solar_cached_month_eq_hours
+
+        unit_of_measurement: "h"
+
+        state: >-
+
+          {% set c = state_attr('sensor.solar_cache_bridge', 'month_eq_hours') %}
+
+          {% set leg = states('sensor.roof_gosungrow_YOUR_PLANT_ID_sungrow_gosungrow_month_eq_hours') %}
+
+          {% if c | is_number %}
+
+            {{ c | float(0) | round(1) }}
+
+          {% elif leg | is_number %}
+
+            {{ leg | float(0) | round(1) }}
+
+          {% else %}
+
+            0
+
+          {% endif %}
+
+      - name: "Solar Cached CO2 Reduced"
+
+        unique_id: solar_cached_co2_reduce_kg
+
+        unit_of_measurement: "kg"
+
+        state: >-
+
+          {% set c = state_attr('sensor.solar_cache_bridge', 'co2_reduce_kg') %}
+
+          {% set ps = states('sensor.roof_gosungrow_getpslist_gosungrow_getpslist_gosungrow_co2_reduce_total') %}
+
+          {% if c | is_number %}
+
+            {{ c | float(0) | round(1) }}
+
+          {% elif ps | is_number %}
+
+            {{ ps | float(0) | round(1) }}
+
+          {% else %}
+
+            0
+
+          {% endif %}
+
+      - name: "Solar Cached Trees Planted"
+
+        unique_id: solar_cached_tree_reduce
+
+        unit_of_measurement: "trees"
+
+        state: >-
+
+          {% set c = state_attr('sensor.solar_cache_bridge', 'tree_reduce') %}
+
+          {% set leg = states('sensor.roof_gosungrow_YOUR_PLANT_ID_sungrow_gosungrow_tree_reduce_total') %}
+
+          {% if c | is_number %}
+
+            {{ c | float(0) | round(1) }}
+
+          {% elif leg | is_number %}
+
+            {{ leg | float(0) | round(1) }}
+
+          {% else %}
+
+            0
+
+          {% endif %}
+
+      # CHANGELOG: 2026-12-31 - Normalize cached bridge attribute & gate legacy fallback with has_value()
+
+      - name: "Solar Cached Last Update"
+
+        unique_id: solar_cached_last_update
+
+        state: >-
+
+          {% set c = state_attr('sensor.solar_cache_bridge', 'last_update') %}
+
+          {% set c_norm = c | default('', true) | string | trim | lower %}
+
+          {% if c_norm not in ['', 'none', 'null', 'unknown', 'unavailable', '--'] %}
+
+            {{ c | string | trim }}
+
+          {% elif has_value('sensor.roof_gosungrow_YOUR_PLANT_ID_sungrow_gosungrow_data_last_update_time') %}
+
+            {{ states('sensor.roof_gosungrow_YOUR_PLANT_ID_sungrow_gosungrow_data_last_update_time') }}
+
+          {% else %}
+
+            --
+
+          {% endif %}
+
+      - name: "Solar Power Watts"
+
+        unique_id: solar_power_watts
+
+        unit_of_measurement: "W"
+
+        device_class: power
+
+        state_class: measurement
+
+        state: >-
+
+          {% set inv_kw = states('sensor.roof_gosungrow_YOUR_PLANT_ID_1_1_1_inverter1_gosungrow_overview_total_active_power') %}
+
+          {% set pv_kw = states('sensor.roof_gosungrow_getpslist_gosungrow_getpslist_gosungrow_other_information_total_active_power_of_pv') %}
+
+          {% set leg_kw = states('sensor.roof_gosungrow_YOUR_PLANT_ID_sungrow_gosungrow_curr_power') %}
+
+          {% if inv_kw | is_number %}
+
+            {{ ((inv_kw | float(0)) * 1000) | round(0) }}
+
+          {% elif pv_kw | is_number %}
+
+            {{ ((pv_kw | float(0)) * 1000) | round(0) }}
+
+          {% elif leg_kw | is_number %}
+
+            {{ ((leg_kw | float(0)) * 1000) | round(0) }}
+
+          {% else %}
+
+            0
+
+          {% endif %}
+
+      # CHANGELOG: 2027-01-01 - Use solar_macros.jinja so stale previous-month meter_export (> month_gen) falls back to baseline %
+
+      - name: "Home Power Watts"
+
+        unique_id: home_power_watts
+
+        unit_of_measurement: "W"
+
+        device_class: power
+
+        state_class: measurement
+
+        state: >-
+
+          {% from 'solar_macros.jinja' import macro_solar_self_ratio %}
+
+          {% set self_ratio = macro_solar_self_ratio | as_function %}
+
+          {% set solar_w = states('sensor.solar_power_watts') | float(0) %}
+
+          {{ (solar_w * self_ratio()) | round(0) }}
+
+      - name: "Grid Export Power Watts"
+
+        unique_id: grid_export_power_watts
+
+        unit_of_measurement: "W"
+
+        device_class: power
+
+        state_class: measurement
+
+        state: >-
+
+          {% from 'solar_macros.jinja' import macro_solar_self_ratio %}
+
+          {% set self_ratio = macro_solar_self_ratio | as_function %}
+
+          {% set solar_w = states('sensor.solar_power_watts') | float(0) %}
+
+          {{ [0, (solar_w * (1 - self_ratio()))] | max | round(0) }}
+
+      - name: "Solar Export Units Today"
+
+        unique_id: solar_export_units_today
+
+        unit_of_measurement: "kWh"
+
+        device_class: energy
+
+        state_class: total
+
+        state: >-
+
+          {% from 'solar_macros.jinja' import macro_solar_self_ratio %}
+
+          {% set self_ratio = macro_solar_self_ratio | as_function %}
+
+          {% set total_gen = states('sensor.solar_production_daily') | float(0) %}
+
+          {{ [0, (total_gen * (1 - self_ratio()))] | max | round(2) }}
+
+      - name: "Solar Self Consumed Units Today"
+
+        unique_id: solar_self_consumed_units_today
+
+        unit_of_measurement: "kWh"
+
+        device_class: energy
+
+        state_class: total
+
+        state: >-
+
+          {% from 'solar_macros.jinja' import macro_solar_self_ratio %}
+
+          {% set self_ratio = macro_solar_self_ratio | as_function %}
+
+          {% set total_gen = states('sensor.solar_production_daily') | float(0) %}
+
+          {{ (total_gen * self_ratio()) | round(2) }}
+
+      - name: "Solar Export Units Total"
+
+        unique_id: solar_export_units_total
+
+        unit_of_measurement: "kWh"
+
+        device_class: energy
+
+        state_class: total_increasing
+
+        state: >-
+
+          {% set total_gen = states('sensor.solar_production_total') | float(0) %}
+
+          {% set ratio = (states('input_number.morning_baseline_usage_percent') | float(30)) / 100 %}
+
+          {{ [0, (total_gen * (1 - ratio))] | max | round(1) }}
+
+      - name: "Solar Self Consumed Units Total"
+
+        unique_id: solar_self_consumed_units_total
+
+        unit_of_measurement: "kWh"
+
+        device_class: energy
+
+        state_class: total_increasing
+
+        state: >-
+
+          {% set total_gen = states('sensor.solar_production_total') | float(0) %}
+
+          {% set ratio = (states('input_number.morning_baseline_usage_percent') | float(30)) / 100 %}
+
+          {{ (total_gen * ratio) | round(1) }}
+
+      - name: "Solar Cost Saved Today"
+
+        unique_id: solar_cost_saved_today
+
+        unit_of_measurement: "₹"
+
+        icon: mdi:currency-inr
+
+        state: >-
+
+          {% set self_units = states('sensor.solar_self_consumed_units_today') | float(0) %}
+
+          {% set exp_units = states('sensor.solar_export_units_today') | float(0) %}
+
+          {% set import_rate = states('input_number.bescom_import_tariff') | float(5.80) %}
+
+          {% set export_rate = states('input_number.bescom_export_tariff') | float(2.70) %}
+
+          {{ ((self_units * import_rate) + (exp_units * export_rate)) | round(2) }}
+
+      - name: "Solar Cost Saved This Week"
+
+        unique_id: solar_cost_saved_week
+
+        unit_of_measurement: "₹"
+
+        icon: mdi:currency-inr
+
+        state: >-
+
+          {% set day_saved = states('sensor.solar_cost_saved_today') | float(0) %}
+
+          {{ (day_saved * 7) | round(1) }}
+
+
+
+      # Monthly BESCOM Net-Metering Calculation:
+
+      # Energy Generated - Used in the Morning = Export Units
+
+      # Export Units - Import Units (night usage) = Total Gross Export
+
+      # If Export > Import -> Total Gross Export * 2.70 INR Payback
+
+      - name: "Solar Morning Used This Month"
+
+        unique_id: solar_morning_used_month
+
+        unit_of_measurement: "kWh"
+
+        state: >-
+
+          {% from 'solar_macros.jinja' import macro_solar_has_valid_month_export, macro_solar_self_ratio %}
+
+          {% set has_valid_export = macro_solar_has_valid_month_export | as_function %}
+
+          {% set self_ratio = macro_solar_self_ratio | as_function %}
+
+          {% set month_gen = states('sensor.solar_monthly_generated') | float(0) %}
+
+          {% set meter_exp = states('input_number.bescom_meter_export_kwh') | float(0) %}
+
+          {% if has_valid_export() %}
+
+            {{ [0, month_gen - meter_exp] | max | round(2) }}
+
+          {% else %}
+
+            {{ (month_gen * self_ratio()) | round(2) }}
+
+          {% endif %}
+
+      - name: "Solar Export Units This Month"
+
+        unique_id: solar_export_units_month
+
+        unit_of_measurement: "kWh"
+
+        state: >-
+
+          {% from 'solar_macros.jinja' import macro_solar_has_valid_month_export, macro_solar_self_ratio %}
+
+          {% set has_valid_export = macro_solar_has_valid_month_export | as_function %}
+
+          {% set self_ratio = macro_solar_self_ratio | as_function %}
+
+          {% set month_gen = states('sensor.solar_monthly_generated') | float(0) %}
+
+          {% set meter_exp = states('input_number.bescom_meter_export_kwh') | float(0) %}
+
+          {% if has_valid_export() %}
+
+            {{ meter_exp | round(2) }}
+
+          {% else %}
+
+            {{ [0, month_gen * (1 - self_ratio())] | max | round(2) }}
+
+          {% endif %}
+
+      - name: "Solar Gross Export This Month"
+
+        unique_id: solar_gross_export_month
+
+        unit_of_measurement: "kWh"
+
+        icon: mdi:transmission-tower-export
+
+        state: >-
+
+          {% set exp_m = states('sensor.solar_export_units_this_month') | float(0) %}
+
+          {% set night_imp = states('input_number.bescom_night_import_kwh') | float(166) %}
+
+          {{ (exp_m - night_imp) | round(2) }}
+
+      - name: "Solar Monthly Payback INR"
+
+        unique_id: solar_monthly_payback_inr
+
+        unit_of_measurement: "₹"
+
+        icon: mdi:currency-inr
+
+        state: >-
+
+          {% set gross_exp = states('sensor.solar_gross_export_this_month') | float(0) %}
+
+          {% set export_rate = states('input_number.bescom_export_tariff') | float(2.70) %}
+
+          {{ ([0, gross_exp] | max * export_rate) | round(2) }}
+
+      - name: "Solar Monthly Net Import kWh"
+
+        unique_id: solar_monthly_net_import_kwh
+
+        unit_of_measurement: "kWh"
+
+        state: >-
+
+          {% set exp_m = states('sensor.solar_export_units_this_month') | float(0) %}
+
+          {% set night_imp = states('input_number.bescom_night_import_kwh') | float(166) %}
+
+          {{ [0, night_imp - exp_m] | max | round(2) }}
+
+      - name: "Solar Monthly Import Payable INR"
+
+        unique_id: solar_monthly_import_payable_inr
+
+        unit_of_measurement: "₹"
+
+        icon: mdi:currency-inr
+
+        state: >-
+
+          {% set net_imp = states('sensor.solar_monthly_net_import_kwh') | float(0) %}
+
+          {% set import_rate = states('input_number.bescom_import_tariff') | float(5.80) %}
+
+          {{ (net_imp * import_rate) | round(2) }}
+
+      - name: "Solar Cost Saved This Month"
+
+        unique_id: solar_cost_saved_month
+
+        unit_of_measurement: "₹"
+
+        icon: mdi:currency-inr
+
+        state: >-
+
+          {% set self_units = states('sensor.solar_morning_used_this_month') | float(0) %}
+
+          {% set exp_units = states('sensor.solar_export_units_this_month') | float(0) %}
+
+          {% set import_rate = states('input_number.bescom_import_tariff') | float(5.80) %}
+
+          {% set export_rate = states('input_number.bescom_export_tariff') | float(2.70) %}
+
+          {{ ((self_units * import_rate) + (exp_units * export_rate)) | round(2) }}
+
+      - name: "Bedroom Switches Power"
+
+        unique_id: bedroom_switches_power_watts
+
+        unit_of_measurement: "W"
+
+        device_class: power
+
+        state_class: measurement
+
+        icon: mdi:flash
+
+        state: >-
+
+          {% set w1_raw = states('input_number.bedroom_switch_1_watts') | float(0) %}
+
+          {% set w2_raw = states('input_number.bedroom_switch_2_watts') | float(0) %}
+
+          {% set w3_raw = states('input_number.bedroom_switch_3_watts') | float(0) %}
+
+          {% set w4_raw = states('input_number.bedroom_switch_4_watts') | float(0) %}
+
+          {% set w1 = w1_raw if w1_raw > 0 else 20 %}
+
+          {% set w2 = w2_raw if w2_raw > 0 else 9 %}
+
+          {% set w3 = w3_raw if w3_raw > 0 else 5 %}
+
+          {% set w4 = w4_raw if w4_raw > 0 else 70 %}
+
+          {% set p1 = w1 if is_state('switch.bedroom_upstairs_4_gang_switch_switch_1', 'on') else 0 %}
+
+          {% set p2 = w2 if is_state('switch.bedroom_upstairs_4_gang_switch_switch_2', 'on') else 0 %}
+
+          {% set p3 = w3 if is_state('switch.bedroom_upstairs_4_gang_switch_switch_3', 'on') else 0 %}
+
+          {% set p4 = w4 if is_state('switch.bedroom_upstairs_4_gang_switch_switch_4', 'on') else 0 %}
+
+          {{ (p1 + p2 + p3 + p4) | round(1) }}
+
+        attributes:
+
+          tubelight_eq: >-
+
+            {% set w1 = (states('input_number.bedroom_switch_1_watts') | float(0)) or 20 %}
+
+            {% set w2 = (states('input_number.bedroom_switch_2_watts') | float(0)) or 9 %}
+
+            {% set w3 = (states('input_number.bedroom_switch_3_watts') | float(0)) or 5 %}
+
+            {% set w4 = (states('input_number.bedroom_switch_4_watts') | float(0)) or 70 %}
+
+            {% set total_w = (w1 if is_state('switch.bedroom_upstairs_4_gang_switch_switch_1', 'on') else 0)
+
+              + (w2 if is_state('switch.bedroom_upstairs_4_gang_switch_switch_2', 'on') else 0)
+
+              + (w3 if is_state('switch.bedroom_upstairs_4_gang_switch_switch_3', 'on') else 0)
+
+              + (w4 if is_state('switch.bedroom_upstairs_4_gang_switch_switch_4', 'on') else 0) %}
+
+            {{ (total_w / w1) | round(2) }}
+
+      # CHANGELOG: 2026-12-31 - Use state_class: total for resetting history_stats estimate (prevents Recorder non-monotonic warning)
+
+      - name: "Bedroom Switches Energy Today Est"
+
+        unique_id: bedroom_switches_energy_today_est
+
+        unit_of_measurement: "kWh"
+
+        device_class: energy
+
+        state_class: total
+
+        icon: mdi:lightning-bolt
+
+        state: >-
+
+          {% set w1 = (states('input_number.bedroom_switch_1_watts') | float(0)) or 20 %}
+
+          {% set w2 = (states('input_number.bedroom_switch_2_watts') | float(0)) or 9 %}
+
+          {% set w3 = (states('input_number.bedroom_switch_3_watts') | float(0)) or 5 %}
+
+          {% set w4 = (states('input_number.bedroom_switch_4_watts') | float(0)) or 70 %}
+
+          {% set h1 = states('sensor.tubelight_on_today') | float(0) %}
+
+          {% set h2 = states('sensor.bulb_on_today') | float(0) %}
+
+          {% set h3 = states('sensor.mosquito_repellent_on_today') | float(0) %}
+
+          {% set h4 = states('sensor.bedroom_fan_on_today') | float(0) %}
+
+          {{ (((h1 * w1) + (h2 * w2) + (h3 * w3) + (h4 * w4)) / 1000.0) | round(3) }}
+
+      - name: "Bedroom Switches Cost Today"
+
+        unique_id: bedroom_switches_cost_today_inr
+
+        unit_of_measurement: "₹"
+
+        icon: mdi:currency-inr
+
+        state: >-
+
+          {% set e_hist = states('sensor.bedroom_switches_energy_today_est') | float(0) %}
+
+          {% set e_um = states('sensor.bedroom_switches_energy_daily') | float(0) %}
+
+          {% set kwh = [e_hist, e_um] | max %}
+
+          {% set rate = states('input_number.bescom_import_tariff') | float(5.80) %}
+
+          {{ (kwh * rate) | round(2) }}
+
+  - binary_sensor:
+
+      - name: "Solar Safe For Heavy Loads"
+
+        unique_id: solar_safe_for_heavy_loads
+
+        icon: mdi:water-pump
+
+        state: >-
+
+          {{ (states('sensor.solar_power_watts') | float(0)) >= 1500 }}
+
+
+
+input_number:
+
+  bescom_import_tariff:
+
+    name: "BESCOM Grid Tariff"
+
+    min: 1.00
+
+    max: 15.00
+
+    step: 0.10
+
+    unit_of_measurement: "₹/kWh"
+
+    icon: mdi:currency-inr
+
+  bescom_export_tariff:
+
+    name: "BESCOM Solar Export Tariff"
+
+    min: 0.50
+
+    max: 10.00
+
+    step: 0.01
+
+    unit_of_measurement: "₹/kWh"
+
+    icon: mdi:currency-inr
+
+  morning_baseline_usage_percent:
+
+    name: "Morning Self-Consumption %"
+
+    min: 0
+
+    max: 100
+
+    step: 5
+
+    unit_of_measurement: "%"
+
+    icon: mdi:percent
+
+  bescom_night_import_kwh:
+
+    name: "Night Import Units (Physical Meter)"
+
+    min: 0.0
+
+    max: 10000.0
+
+    step: 0.1
+
+    mode: box
+
+    unit_of_measurement: "kWh"
+
+    icon: mdi:transmission-tower-import
+
+  bescom_meter_import_prev:
+
+    name: "Bi-Directional Meter Import Prev"
+
+    min: 0
+
+    max: 999999
+
+    step: 1
+
+    mode: box
+
+    unit_of_measurement: "kWh"
+
+    icon: mdi:counter
+
+  bescom_meter_import_curr:
+
+    name: "Bi-Directional Meter Import Present"
+
+    min: 0
+
+    max: 999999
+
+    step: 1
+
+    mode: box
+
+    unit_of_measurement: "kWh"
+
+    icon: mdi:counter
+
+  bescom_meter_export_kwh:
+
+    name: "Export Units (Bi-Directional Meter, 0=Auto)"
+
+    min: 0.0
+
+    max: 10000.0
+
+    step: 0.1
+
+    mode: box
+
+    unit_of_measurement: "kWh"
+
+    icon: mdi:transmission-tower-export
+
+  bescom_meter_export_prev:
+
+    name: "Bi-Directional Meter Export Prev"
+
+    min: 0
+
+    max: 999999
+
+    step: 1
+
+    mode: box
+
+    unit_of_measurement: "kWh"
+
+    icon: mdi:counter
+
+  bescom_meter_export_curr:
+
+    name: "Bi-Directional Meter Export Present"
+
+    min: 0
+
+    max: 999999
+
+    step: 1
+
+    mode: box
+
+    unit_of_measurement: "kWh"
+
+    icon: mdi:counter
+
+  bedroom_switch_1_watts:
+
+    name: "Bedroom Switch 1 Tubelight Watts"
+
+    min: 1
+
+    max: 500
+
+    step: 1
+
+    mode: box
+
+    unit_of_measurement: "W"
+
+    icon: mdi:lightbulb-fluorescent-tube
+
+  bedroom_switch_2_watts:
+
+    name: "Bedroom Switch 2 Bulb Watts"
+
+    min: 1
+
+    max: 500
+
+    step: 1
+
+    mode: box
+
+    unit_of_measurement: "W"
+
+    icon: mdi:lightbulb
+
+  bedroom_switch_3_watts:
+
+    name: "Bedroom Switch 3 Repellent Watts"
+
+    min: 1
+
+    max: 500
+
+    step: 1
+
+    mode: box
+
+    unit_of_measurement: "W"
+
+    icon: mdi:shield-bug
+
+  bedroom_switch_4_watts:
+
+    name: "Bedroom Switch 4 Fan Watts"
+
+    min: 1
+
+    max: 500
+
+    step: 1
+
+    mode: box
+
+    unit_of_measurement: "W"
+
+    icon: mdi:fan
+
+
+
+sensor:
+
+  - platform: history_stats
+
+    name: "Tubelight On Today"
+
+    unique_id: bedroom_tubelight_on_today
+
+    entity_id: switch.bedroom_upstairs_4_gang_switch_switch_1
+
+    state: "on"
+
+    type: time
+
+    start: "{{ today_at('00:00') }}"
+
+    end: "{{ now() }}"
+
+  - platform: history_stats
+
+    name: "Bulb On Today"
+
+    unique_id: bedroom_bulb_on_today
+
+    entity_id: switch.bedroom_upstairs_4_gang_switch_switch_2
+
+    state: "on"
+
+    type: time
+
+    start: "{{ today_at('00:00') }}"
+
+    end: "{{ now() }}"
+
+  - platform: history_stats
+
+    name: "Mosquito Repellent On Today"
+
+    unique_id: bedroom_repellent_on_today
+
+    entity_id: switch.bedroom_upstairs_4_gang_switch_switch_3
+
+    state: "on"
+
+    type: time
+
+    start: "{{ today_at('00:00') }}"
+
+    end: "{{ now() }}"
+
+  - platform: history_stats
+
+    name: "Bedroom Fan On Today"
+
+    unique_id: bedroom_fan_on_today
+
+    entity_id: switch.bedroom_upstairs_4_gang_switch_switch_4
+
+    state: "on"
+
+    type: time
+
+    start: "{{ today_at('00:00') }}"
+
+    end: "{{ now() }}"
+
+  - platform: integration
+
+    name: "Bedroom Switches Energy"
+
+    unique_id: bedroom_switches_energy_kwh
+
+    source: sensor.bedroom_switches_power
+
+    unit_prefix: k
+
+    unit_time: h
+
+    method: left
+
+    round: 4
+
+
+
+utility_meter:
+
+  bedroom_switches_energy_daily:
+
+    source: sensor.bedroom_switches_energy
+
+    cycle: daily
+
+  bedroom_switches_energy_monthly:
+
+    source: sensor.bedroom_switches_energy
+
+    cycle: monthly
+
+
+
+command_line:
+
+  - sensor:
+
+      name: "Host Phone CPU Temperature"
+
+      unique_id: host_phone_cpu_temperature
+
+      command: "cat /sys/class/thermal/thermal_zone0/temp"
+
+      unit_of_measurement: "°C"
+
+      value_template: "{{ ((value | float(0)) / 1000) | round(1) }}"
+
+      device_class: temperature
+
+      state_class: measurement
+
+
+
+rest_command:
+
+  vm_announce_living_room_echo:
+
+    url: "https://api-v3.voicemonkey.io/announce"
+
+    method: POST
+
+    headers:
+
+      content-type: "application/json"
+
+    # Configure voicemonkey_payload or update token/device via secrets.yaml
+    payload: !secret voicemonkey_payload
+
+
+
+  solar_retry_sync:
+
+    url: "http://127.0.0.1:8126/retry"
+
+    method: POST
+
+    timeout: 15
+
+
+
+panel_custom:
+
+  - name: gemini-smart-home
+
+    sidebar_title: "Home"
+
+    sidebar_icon: mdi:star-four-points
+
+    url_path: gemini-home
+
+    module_url: /local/gemini-home/panel.js?v=1798730034
+
+    config:
+
+      title: !secret home_title
